@@ -1,0 +1,4 @@
+method,color_correct,count_correct,unique_correct,ranking_correct,score_consistent,passed,n_tests,median_ranking_ms
+fashionclip,1.0,1.0,1.0,1.0,1.0,1.0,4816,0.25847950018942356
+laion,1.0,1.0,1.0,1.0,1.0,1.0,4816,0.2578335115686059
+rgb,1.0,1.0,1.0,1.0,1.0,1.0,4816,0.25420798920094967

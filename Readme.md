@@ -1,136 +1,186 @@
+
 # Sneaker Search by Example
 
-**DATASCI 507 – Data Science and Analytics Using Python**  
-University of Michigan  
-Wei-Min Lin
+DATASCI 507 Final Project
 
-## Project Overview
+Author: Wei-Min Lin
 
-This project implements an image-based sneaker retrieval system that allows users to upload a sneaker image and retrieve visually similar products from a catalog of 1,000 items.
+## Overview
 
-The project compares two image representations:
+This project builds an image-based sneaker retrieval system that allows users to find visually similar shoes by uploading an image. Users can also filter search results by catalog color.
 
-- FashionCLIP pretrained image embeddings
-- RGB histogram baseline
+The main research question is whether fashion-specific fine-tuning improves sneaker image retrieval compared with general-purpose visual representations.
 
-Both methods use cosine similarity for image retrieval. An interactive Streamlit application supports image uploads, side-by-side model comparisons, and catalog color filtering.
+Three methods are compared:
+
+- FashionCLIP: fashion-specific pretrained image encoder
+- LAION CLIP: general-purpose pretrained image encoder
+- RGB Histogram: handcrafted color-based baseline
+
+All three methods use the same catalog and cosine similarity ranking.
+
+## Dataset
+
+The catalog contains 1,000 products sampled from the Fashion Product Images Small dataset on Hugging Face.
+
+Dataset:
+https://huggingface.co/datasets/ashraq/fashion-product-images-small
+
+Pretrained models:
+
+- https://huggingface.co/patrickjohncyh/fashion-clip
+- https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K
 
 ## Installation
 
 Python 3.12 is recommended.
 
 ```bash
-conda create -n stats507 python=3.12
+git clone https://github.com/wei-min-lin/Stats507_final.git
+cd Stats507_final
+
+conda create -n stats507 python=3.12 -y
 conda activate stats507
-python -m pip install -r requirements.txt
+
+pip install -r requirements.txt
 ```
 
-## Reproduce the Project
-
-### 1. Build the product catalog
+## Build the Catalog and Embeddings
 
 ```bash
 python build_catalog.py
-```
-
-The catalog is constructed from the Hugging Face Fashion Product Images Small dataset using a fixed random seed.
-
-### 2. Generate image representations
-
-```bash
 python build_embeddings.py
 python baseline.py
+python build_laion_embeddings.py
 ```
 
-### 3. Launch the search application
+Precomputed embeddings are included in the repository. Rebuilding the catalog and embeddings requires downloading the dataset and pretrained model weights.
+
+## Run the Application
 
 ```bash
 python -m streamlit run app.py
 ```
 
-Open `http://localhost:8501` in a web browser.
+The application supports:
 
-### 4. Run automated evaluation
+- Image upload
+- Side-by-side comparison of three retrieval methods
+- Catalog color filtering
+- Adjustable number of search results
+- Cached query embeddings
+
+## Experiments
+
+### Same-Item Retrieval
+
+The experiment uses 200 catalog products and five image transformations, resulting in 1,000 queries and 3,000 retrieval evaluations across three models.
 
 ```bash
-python evaluate.py
+python evaluate_three_models.py
 ```
 
-The automated experiment uses 200 catalog products and five image transformations, resulting in 1,000 test queries and 2,000 retrieval runs.
+### Perturbation Severity
 
-### 5. Run human evaluation
+Five transformation types are evaluated at five severity levels, producing 15,000 retrieval evaluations.
+
+The five repeated zero-perturbation conditions are excluded from the overall non-control performance comparison.
+
+```bash
+python evaluate_severity.py
+```
+
+### Human Evaluation
+
+A total of 43 external sneaker images are evaluated using a binary shape similarity criterion.
+
+Similarity is based on the overall silhouette, sole, upper structure, and fastening mechanism, independently of color.
+
+The evaluation contains 774 retrieval-result records across three models. Duplicate query-product pairs share the same rating.
 
 ```bash
 python -m streamlit run human_evaluation.py
+python -m streamlit run human_evaluation_v2.py
 ```
 
-The human evaluation uses 43 online retail images and compares the top-six retrieval results from both methods.
+The original human evaluation records and supplementary ratings are preserved in the results directory.
 
-External query images must be placed in `data/queries/screenshots/`. Existing evaluation records should be backed up before starting a new evaluation.
+### Color Filtering
 
-### 6. Reproduce statistical analysis
+The color filter was tested using 43 queries, three models, 28 filter conditions, and four Top-K settings.
+
+All 14,448 recorded functional tests passed.
 
 ```bash
-python analyze_results.py
+python evaluate_color_filter.py
 ```
-
-This script generates summary statistics, paired bootstrap confidence intervals, catalog noise analysis, and research figures using the saved evaluation records.
-
-### 7. Generate visual retrieval examples
-
-```bash
-python make_case_figure.py
-```
-
-This step requires the original catalog and query images.
 
 ## Results
 
-| Metric | FashionCLIP | RGB Histogram |
-|---|---:|---:|
-| Hit@1 | 98.40% | 21.90% |
-| Hit@6 | 99.90% | 34.10% |
-| MRR | 0.9907 | 0.2736 |
-| Human Match@6 | 48.84% | 4.26% |
-| At least one human-judged match | 95.35% | 25.58% |
-| Known non-footwear retrieval rate | 0.00% | 18.60% |
+| Metric | FashionCLIP | LAION CLIP | RGB Histogram |
+|---|---:|---:|---:|
+| Same-item Hit@1 | 98.4% | 99.1% | 21.9% |
+| Same-item Hit@6 | 99.9% | 100.0% | 34.1% |
+| Severity Hit@1 | 88.1% | 91.1% | 24.5% |
+| Severity Hit@6 | 95.3% | 97.4% | 32.0% |
+| Severity MRR | 0.911 | 0.937 | 0.282 |
+| Human Match@6 | 48.8% | 52.3% | 4.3% |
 
-FashionCLIP demonstrated substantially better retrieval performance under the evaluated conditions, while RGB histograms required less computation.
+Severity results exclude the repeated zero-perturbation controls.
 
-A post-hoc inspection identified two non-footwear images in the catalog. FashionCLIP retrieved neither image in the human evaluation, whereas the RGB baseline retrieved them 48 times.
+Paired bootstrap confidence intervals are calculated using the original product or query as the resampling unit.
+
+Both CLIP-based methods outperform RGB histograms. LAION CLIP performs better under the tested image perturbations, while the human evaluation does not provide sufficient evidence of a difference between the two CLIP models.
 
 ## Project Structure
 
-| File | Description |
-|---|---|
-| `build_catalog.py` | Dataset preparation and catalog construction |
-| `build_embeddings.py` | FashionCLIP feature extraction |
-| `baseline.py` | RGB histogram feature extraction |
-| `search.py` | Cosine similarity search |
-| `app.py` | Interactive Streamlit application |
-| `evaluate.py` | Automated retrieval evaluation |
-| `human_evaluation.py` | Blind human evaluation interface |
-| `analyze_results.py` | Statistical analysis and visualization |
-| `make_case_figure.py` | Qualitative retrieval examples |
-| `requirements.txt` | Python package dependencies |
-| `results/` | Saved experimental results |
-| `figures/` | Research figures |
+```text
+Stats507_final/
+├── app.py
+├── search.py
+├── search_v2.py
+├── build_catalog.py
+├── build_embeddings.py
+├── build_laion_embeddings.py
+├── baseline.py
+├── evaluate.py
+├── evaluate_three_models.py
+├── evaluate_severity.py
+├── evaluate_color_filter.py
+├── human_evaluation.py
+├── human_evaluation_v2.py
+├── requirements.txt
+├── data/
+├── embeddings/
+├── results/
+│   └── v2/
+├── figures/
+└── Stats507_Final_Report_V4.pdf
+```
+
+## Reproducibility
+
+The repository includes catalog metadata, precomputed embeddings, evaluation scripts, saved ratings, experimental results, and figures.
+
+Catalog images can be reconstructed using the dataset-building script.
+
+External retail query images are not redistributed. Experiments requiring these original images cannot be fully rerun without them. The saved evaluation records are included for statistical analysis.
 
 ## Limitations
 
-The automated evaluation measures same-product retrieval under synthetic image transformations rather than general semantic similarity.
+- The catalog contains only 1,000 products.
+- The human evaluation uses 43 query images and one evaluator.
+- Synthetic image transformations do not represent all real-world image conditions.
+- Some catalog images are inconsistent with their metadata.
+- Color filtering relies on catalog labels rather than visual color recognition.
+- Cross-color shape retrieval quality was not separately evaluated.
 
-Human evaluation is based on 43 online retail images and one evaluator. The catalog contains low-resolution images and known metadata inconsistencies. The catalog noise analysis is exploratory rather than a controlled experiment.
+## Final Report
 
-Third-party images are not redistributed in this repository. Rebuilding the catalog and reproducing the original qualitative examples may require obtaining the original images separately.
-
-## Data and Model Sources
-
-- [Fashion Product Images Small](https://huggingface.co/datasets/ashraq/fashion-product-images-small)
-- [FashionCLIP](https://huggingface.co/patrickjohncyh/fashion-clip)
-
-Additional references and experimental details are provided in the final report.
+[IEEE Conference Report](Stats507_Final_Report_V4.pdf)
 
 ## AI Assistance
 
-ChatGPT assisted with code development, debugging, statistical analysis, visualization, and report preparation. Experiments were executed locally, and human similarity judgments were performed manually by the author.
+ChatGPT assisted with code development, debugging, statistical analysis, visualization, literature research, and report preparation.
+
+Experiments were executed locally, and human similarity judgments were performed manually by the author.
